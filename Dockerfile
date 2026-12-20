@@ -1,20 +1,14 @@
-FROM python:3.15.2-slim-bookworm AS builder
+FROM python:3.15.3-slim-trixie
 
-ARG TZ=America/New_York
-RUN apt update && apt -yq install gcc make
-RUN pip install requests flask waitress
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
 
-FROM python:3.15.2-slim-bookworm
-
-ARG TZ=America/New_York
-ARG PYVER=3.15
+COPY --chmod=755 ./app.py /app/app.py
 
 EXPOSE 8080/tcp
 
-COPY --from=builder /usr/local/lib/python$PYVER/site-packages/ /usr/local/lib/python$PYVER/site-packages/
-
-RUN mkdir /app
-COPY ./app.py /app
-RUN chmod 755 /app/app.py
+# Healthy while the web server answers.
+HEALTHCHECK --interval=60s --timeout=10s --start-period=30s --retries=3 \
+    CMD [ "python3", "/app/app.py", "--healthcheck" ]
 
 ENTRYPOINT [ "python3", "-u", "/app/app.py" ]
